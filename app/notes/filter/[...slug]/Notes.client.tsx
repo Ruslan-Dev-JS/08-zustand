@@ -1,13 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchNotes } from "@/lib/api";
 import NoteList from "@/components/NoteList/NoteList";
 import SearchBox from "@/components/SearchBox/SearchBox";
 import Pagination from "@/components/Pagination/Pagination";
-import Modal from "@/components/Modal/Modal";
-import NoteForm from "@/components/NoteForm/NoteForm";
 
 interface NotesClientProps {
   initialTag?: string;
@@ -17,7 +16,6 @@ export default function NotesClient({ initialTag }: NotesClientProps) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState(search);
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     const handler = setTimeout(() => setDebouncedSearch(search), 500);
@@ -36,14 +34,10 @@ export default function NotesClient({ initialTag }: NotesClientProps) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const handleCloseModal = () => setIsModalOpen(false);
-
   return (
     <div>
       <div style={{ marginBottom: 12 }}>
-        <button type="button" onClick={() => setIsModalOpen(true)}>
-          Create note
-        </button>
+        <Link href="/notes/action/create">Create note +</Link>
       </div>
       <SearchBox value={search} onChange={handleSearchChange} />
       {isLoading ? (
@@ -60,11 +54,6 @@ export default function NotesClient({ initialTag }: NotesClientProps) {
         currentPage={page}
         onPageChange={setPage}
       />
-      {isModalOpen && (
-        <Modal onClose={handleCloseModal}>
-          <NoteForm onClose={handleCloseModal} />
-        </Modal>
-      )}
     </div>
   );
 }

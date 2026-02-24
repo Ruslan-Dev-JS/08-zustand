@@ -1,89 +1,116 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import * as Yup from 'yup';
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createNote } from "@/lib/api";
-import css from './NoteForm.module.css';
+import { useNoteStore, initialDraft, type DraftTag } from "@/lib/store/noteStore";
+import css from "./NoteForm.module.css";
 
-interface NoteFormProps {
-  onClose: () => void;
-}
+const TAGS: DraftTag[] = [
+  "Todo",
+  "Work",
+  "Personal",
+  "Meeting",
+  "Shopping",
+];
 
-type Tag = 'Todo' | 'Work' | 'Personal' | 'Meeting' | 'Shopping';
-
-interface NoteFormValues {
-  title: string;
-  content: string;
-  tag: Tag;
-}
-
-const schema = Yup.object({
-  title: Yup.string().min(3).max(50).required(),
-  content: Yup.string().max(500), // ✅ БЕЗ required()
-  tag: Yup.mixed<Tag>()
-    .oneOf(['Todo', 'Work', 'Personal', 'Meeting', 'Shopping'])
-    .required(),
-});
-
-export default function NoteForm({ onClose }: NoteFormProps) {
+export default function NoteForm() {
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const { draft, setDraft, clearDraft } = useNoteStore();
+  const formDraft = draft.title || draft.content ? draft : initialDraft;
 
   const mutation = useMutation({
     mutationFn: createNote,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notes'] });
-      onClose();
+      queryClient.invalidateQueries({ queryKey: ["notes"] });
+      clearDraft();
+      router.back();
     },
   });
 
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const title = (formData.get("title") as string)?.trim() ?? "";
+    const content = (formData.get("content") as string)?.trim() ?? "";
+    const tag = (formData.get("tag") as DraftTag) ?? "Todo";
+    if (title.length < 3 || title.length > 50) return;
+    mutation.mutate({ title, content, tag });
+  };
+
   return (
-    <Formik<NoteFormValues>
-      initialValues={{
-        title: '',
-        content: '',
-        tag: 'Todo',
+    <form
+      className={css.form}
+      onSubmit={handleSubmit}
+      onChange={(e) => {
+        const target = e.target;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement
+        ) {
+          const name = target.name as keyof typeof formDraft;
+          if (name === "title" || name === "content" || name === "tag") {
+            setDraft({ [name]: target.value });
+          }
+        }
       }}
-      validationSchema={schema}
-      onSubmit={(values) => mutation.mutate(values)}
     >
-      <Form className={css.form}>
-        <div className={css.formGroup}>
-          <label>Title</label>
-          <Field name="title" className={css.input} />
-          <ErrorMessage name="title" component="span" className={css.error} />
-        </div>
+      <div className={css.formGroup}>
+        <label htmlFor="note-title">Title</label>
+        <input
+          id="note-title"
+          name="title"
+          type="text"
+          className={css.input}
+          defaultValue={formDraft.title}
+          minLength={3}
+          maxLength={50}
+          required
+        />
+      </div>
 
-        <div className={css.formGroup}>
-          <label>Content</label>
-          <Field
-            as="textarea"
-            name="content"
-            rows={8}
-            className={css.textarea}
-          />
-          <ErrorMessage name="content" component="span" className={css.error} />
-        </div>
+      <div className={css.formGroup}>
+        <label htmlFor="note-content">Content</label>
+        <textarea
+          id="note-content"
+          name="content"
+          rows={8}
+          className={css.textarea}
+          defaultValue={formDraft.content}
+          maxLength={500}
+        />
+      </div>
 
-        <div className={css.formGroup}>
-          <label>Tag</label>
-          <Field as="select" name="tag" className={css.select}>
-            <option value="Todo">Todo</option>
-            <option value="Work">Work</option>
-            <option value="Personal">Personal</option>
-            <option value="Meeting">Meeting</option>
-            <option value="Shopping">Shopping</option>
-          </Field>
-          <ErrorMessage name="tag" component="span" className={css.error} />
-        </div>
+      <div className={css.formGroup}>
+        <label htmlFor="note-tag">Tag</label>
+        <select
+          id="note-tag"
+          name="tag"
+          className={css.select}
+          defaultValue={formDraft.tag}
+        >
+          {TAGS.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
 
-        <div className={css.actions}>
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Creating...' : 'Create note'}
-          </button>
-        </div>
-      </Form>
-    </Formik>
+      <div className={css.actions}>
+        <button
+          type="button"
+          onClick={() => router.back()}
+        >
+          Cancel
+        </button>
+        <button type="submit" disabled={mutation.isPending}>
+          {mutation.isPending ? "Creating..." : "Create note"}
+        </button>
+      </div>
+    </form>
   );
 }
