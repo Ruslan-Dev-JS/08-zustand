@@ -23,13 +23,21 @@ const roboto = Roboto({
   subsets: ["latin", "cyrillic"],
 });
 
+const baseUrl = new URL(
+  process.env.NEXT_PUBLIC_APP_URL ??
+    (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000")
+);
+
 export const metadata: Metadata = {
+  metadataBase: baseUrl,
   title: "NoteHub - Your notes, organized",
   description: "NoteHub is a simple app for creating and managing notes with tags and search.",
   openGraph: {
     title: "NoteHub - Your notes, organized",
     description: "NoteHub is a simple app for creating and managing notes with tags and search.",
-    url: "/",
+    url: new URL("/", baseUrl).toString(),
     images: [
       {
         url: "https://ac.goit.global/fullstack/react/notehub-og-meta.jpg",
